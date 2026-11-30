@@ -10,7 +10,7 @@ from app.models import Tenant, TenantContract, Property, Room, Task, Transaction
 from decimal import Decimal
 
 CONTRACT_UPLOAD_FOLDER = 'app/static/uploads/contracts'
-CONTRACT_ALLOWED_EXT   = {'pdf', 'jpg', 'jpeg', 'png'}
+CONTRACT_ALLOWED_EXT = {'pdf', 'jpg', 'jpeg', 'png'}
 
 tenants_bp = Blueprint('tenants', __name__)
 
@@ -36,7 +36,7 @@ def _ensure_contract_tasks(contract, tenant, user_id):
     Idempotent — skips if a task with the same title already exists.
     """
     for attr, label in [('renewal_date', 'Contract Renewal'),
-                         ('end_date',     'Contract End')]:
+                        ('end_date',     'Contract End')]:
         due = getattr(contract, attr)
         if not due:
             continue
@@ -87,9 +87,11 @@ def index():
         query = Tenant.query.filter_by(user_id=current_user.id)
 
     if show == 'inactive':
-        tenants = query.filter_by(is_active=False).order_by(Tenant.last_name).all()
+        tenants = query.filter_by(is_active=False).order_by(
+            Tenant.last_name).all()
     else:
-        tenants = query.filter_by(is_active=True).order_by(Tenant.last_name).all()
+        tenants = query.filter_by(is_active=True).order_by(
+            Tenant.last_name).all()
 
     # Attach active contract to each tenant for display
     for tenant in tenants:
@@ -110,19 +112,19 @@ def add():
         # Did the landlord click "Save & Generate Onboarding Link"?
         onboarding = request.args.get('onboarding') == '1'
 
-        first_name   = request.form.get('first_name', '').strip()
-        last_name    = request.form.get('last_name', '').strip()
-        email        = request.form.get('email', '').strip().lower()
-        phone        = request.form.get('phone', '').strip()
-        dob_str      = request.form.get('date_of_birth', '').strip()
-        nationality  = request.form.get('nationality', '').strip()
+        first_name = request.form.get('first_name', '').strip()
+        last_name = request.form.get('last_name', '').strip()
+        email = request.form.get('email', '').strip().lower()
+        phone = request.form.get('phone', '').strip()
+        dob_str = request.form.get('date_of_birth', '').strip()
+        nationality = request.form.get('nationality', '').strip()
         student_status = request.form.get('student_status', 'Non-student')
-        student_id   = request.form.get('student_id', '').strip()
-        university   = request.form.get('university', '').strip()
+        student_id = request.form.get('student_id', '').strip()
+        university = request.form.get('university', '').strip()
         course_title = request.form.get('course_title', '').strip()
-        council_tax_ref    = request.form.get('council_tax_ref', '').strip()
+        council_tax_ref = request.form.get('council_tax_ref', '').strip()
         council_tax_number = request.form.get('council_tax_number', '').strip()
-        right_to_rent_ref  = request.form.get('right_to_rent_ref', '').strip()
+        right_to_rent_ref = request.form.get('right_to_rent_ref', '').strip()
         home_address = request.form.get('home_address', '').strip()
         home_country = request.form.get('home_country', '').strip()
         gdpr_consent = request.form.get('gdpr_consent') == 'on'
@@ -179,7 +181,8 @@ def add():
                             code=307)   # 307 preserves POST method
         # ─────────────────────────────────────────────────────────────────
 
-        flash(f'Tenant {tenant.full_name} added. Now create their contract.', 'success')
+        flash(
+            f'Tenant {tenant.full_name} added. Now create their contract.', 'success')
         return redirect(url_for('tenants.add_contract', tenant_id=tenant.id))
 
     return render_template('tenants/add.html', properties=properties)
@@ -194,10 +197,25 @@ def view(tenant_id):
         tenant_id=tenant.id
     ).order_by(TenantContract.start_date.desc()).all()
     active_contract = next((c for c in contracts if c.is_active), None)
+
+    # All transactions for the tenant, oldest first
+    from decimal import Decimal
+    transactions = Transaction.query.filter_by(
+        tenant_id=tenant.id
+    ).order_by(Transaction.transaction_date.asc()).all()
+
+    total_credit = sum(Decimal(str(t.amount))
+                       for t in transactions if t.credit_debit == 'cr')
+    total_debit = sum(Decimal(str(t.amount))
+                      for t in transactions if t.credit_debit == 'db')
+
     return render_template('tenants/view.html',
                            tenant=tenant,
                            contracts=contracts,
                            active_contract=active_contract,
+                           transactions=transactions,
+                           total_credit=total_credit,
+                           total_debit=total_debit,
                            date=date)
 
 
@@ -208,25 +226,30 @@ def edit(tenant_id):
     tenant = get_tenant_or_404(tenant_id)
 
     if request.method == 'POST':
-        tenant.first_name    = request.form.get('first_name', '').strip()
-        tenant.last_name     = request.form.get('last_name', '').strip()
-        tenant.email         = request.form.get('email', '').strip().lower()
-        tenant.phone         = request.form.get('phone', '').strip()
-        tenant.nationality   = request.form.get('nationality', '').strip()
-        tenant.student_status = request.form.get('student_status', 'Non-student')
-        tenant.student_id    = request.form.get('student_id', '').strip()
-        tenant.university    = request.form.get('university', '').strip()
-        tenant.course_title  = request.form.get('course_title', '').strip()
-        tenant.council_tax_ref    = request.form.get('council_tax_ref', '').strip()
-        tenant.council_tax_number = request.form.get('council_tax_number', '').strip()
-        tenant.right_to_rent_ref  = request.form.get('right_to_rent_ref', '').strip()
-        tenant.home_address  = request.form.get('home_address', '').strip()
-        tenant.home_country  = request.form.get('home_country', '').strip()
+        tenant.first_name = request.form.get('first_name', '').strip()
+        tenant.last_name = request.form.get('last_name', '').strip()
+        tenant.email = request.form.get('email', '').strip().lower()
+        tenant.phone = request.form.get('phone', '').strip()
+        tenant.nationality = request.form.get('nationality', '').strip()
+        tenant.student_status = request.form.get(
+            'student_status', 'Non-student')
+        tenant.student_id = request.form.get('student_id', '').strip()
+        tenant.university = request.form.get('university', '').strip()
+        tenant.course_title = request.form.get('course_title', '').strip()
+        tenant.council_tax_ref = request.form.get(
+            'council_tax_ref', '').strip()
+        tenant.council_tax_number = request.form.get(
+            'council_tax_number', '').strip()
+        tenant.right_to_rent_ref = request.form.get(
+            'right_to_rent_ref', '').strip()
+        tenant.home_address = request.form.get('home_address', '').strip()
+        tenant.home_country = request.form.get('home_country', '').strip()
 
         dob_str = request.form.get('date_of_birth', '').strip()
         if dob_str:
             try:
-                tenant.date_of_birth = datetime.strptime(dob_str, '%Y-%m-%d').date()
+                tenant.date_of_birth = datetime.strptime(
+                    dob_str, '%Y-%m-%d').date()
             except ValueError:
                 flash('Invalid date of birth.', 'error')
                 return render_template('tenants/edit.html', tenant=tenant)
@@ -234,9 +257,11 @@ def edit(tenant_id):
         council_in = request.form.get('council_informed_in', '').strip()
         council_out = request.form.get('council_informed_left', '').strip()
         if council_in:
-            tenant.council_informed_in = datetime.strptime(council_in, '%Y-%m-%d').date()
+            tenant.council_informed_in = datetime.strptime(
+                council_in, '%Y-%m-%d').date()
         if council_out:
-            tenant.council_informed_left = datetime.strptime(council_out, '%Y-%m-%d').date()
+            tenant.council_informed_left = datetime.strptime(
+                council_out, '%Y-%m-%d').date()
 
         if not tenant.first_name or not tenant.last_name:
             flash('First name and last name are required.', 'error')
@@ -291,7 +316,8 @@ def add_contract(tenant_id):
     properties = Property.query.filter_by(user_id=current_user.id).all()
 
     # Build room options — only vacant rooms or currently assigned room
-    selected_property_id = request.form.get('property_id') or request.args.get('property_id')
+    selected_property_id = request.form.get(
+        'property_id') or request.args.get('property_id')
     rooms = []
     if selected_property_id:
         rooms = Room.query.filter_by(
@@ -299,14 +325,14 @@ def add_contract(tenant_id):
         ).all()
 
     if request.method == 'POST':
-        property_id    = request.form.get('property_id')
-        room_id        = request.form.get('room_id')
+        property_id = request.form.get('property_id')
+        room_id = request.form.get('room_id')
         start_date_str = request.form.get('start_date', '').strip()
-        end_date_str   = request.form.get('end_date', '').strip()
-        renewal_str    = request.form.get('renewal_date', '').strip()
-        monthly_rent   = request.form.get('monthly_rent', '').strip()
-        advanced_rent  = request.form.get('advanced_rent_agreed', '0').strip()
-        uploaded_file  = request.files.get('contract_file')
+        end_date_str = request.form.get('end_date', '').strip()
+        renewal_str = request.form.get('renewal_date', '').strip()
+        monthly_rent = request.form.get('monthly_rent', '').strip()
+        advanced_rent = request.form.get('advanced_rent_agreed', '0').strip()
+        uploaded_file = request.files.get('contract_file')
 
         errors = []
         if not property_id:
@@ -326,8 +352,10 @@ def add_contract(tenant_id):
 
         try:
             start_date = datetime.strptime(start_date_str, '%Y-%m-%d').date()
-            end_date   = datetime.strptime(end_date_str, '%Y-%m-%d').date() if end_date_str else None
-            renewal_date = datetime.strptime(renewal_str, '%Y-%m-%d').date() if renewal_str else None
+            end_date = datetime.strptime(
+                end_date_str, '%Y-%m-%d').date() if end_date_str else None
+            renewal_date = datetime.strptime(
+                renewal_str, '%Y-%m-%d').date() if renewal_str else None
             monthly_rent_val = float(monthly_rent)
             advanced_rent_val = float(advanced_rent) if advanced_rent else 0.0
         except ValueError:
@@ -453,7 +481,8 @@ def end_contract(tenant_id, contract_id):
     end_date_str = request.form.get('end_date', '').strip()
     if end_date_str:
         try:
-            contract.end_date = datetime.strptime(end_date_str, '%Y-%m-%d').date()
+            contract.end_date = datetime.strptime(
+                end_date_str, '%Y-%m-%d').date()
         except ValueError:
             flash('Invalid end date.', 'error')
             return redirect(url_for('tenants.view', tenant_id=tenant.id))
@@ -473,15 +502,15 @@ def end_contract(tenant_id, contract_id):
 @login_required
 @landlord_required
 def edit_contract(tenant_id, contract_id):
-    tenant   = get_tenant_or_404(tenant_id)
+    tenant = get_tenant_or_404(tenant_id)
     contract = TenantContract.query.filter_by(
         id=contract_id, tenant_id=tenant.id
     ).first_or_404()
 
     if request.method == 'POST':
-        action        = request.form.get('action', 'save')   # 'save' | 'close'
-        renewal_str   = request.form.get('renewal_date', '').strip()
-        end_date_str  = request.form.get('end_date', '').strip()
+        action = request.form.get('action', 'save')   # 'save' | 'close'
+        renewal_str = request.form.get('renewal_date', '').strip()
+        end_date_str = request.form.get('end_date', '').strip()
         uploaded_file = request.files.get('contract_file')
 
         try:
@@ -510,10 +539,10 @@ def edit_contract(tenant_id, contract_id):
 
         # ── Contract Closure ─────────────────────────────────────────────
         if action == 'close':
-            closure_type   = request.form.get('closure_type', '').strip()
-            notice_str     = request.form.get('notice_end_date', '').strip()
-            surrender_str  = request.form.get('surrender_date', '').strip()
-            closure_notes  = request.form.get('closure_notes', '').strip()
+            closure_type = request.form.get('closure_type', '').strip()
+            notice_str = request.form.get('notice_end_date', '').strip()
+            surrender_str = request.form.get('surrender_date', '').strip()
+            closure_notes = request.form.get('closure_notes', '').strip()
 
             if closure_type not in ('notice', 'surrender'):
                 flash('Please select a closure type (Notice or Surrender).', 'error')
@@ -533,17 +562,18 @@ def edit_contract(tenant_id, contract_id):
                         flash('Surrender Date is required.', 'error')
                         return render_template('tenants/edit_contract.html',
                                                tenant=tenant, contract=contract)
-                    true_end = datetime.strptime(surrender_str, '%Y-%m-%d').date()
+                    true_end = datetime.strptime(
+                        surrender_str, '%Y-%m-%d').date()
                     contract.surrender_date = true_end
             except ValueError:
                 flash('Invalid closure date.', 'error')
                 return render_template('tenants/edit_contract.html',
                                        tenant=tenant, contract=contract)
 
-            contract.closure_type  = closure_type
+            contract.closure_type = closure_type
             contract.closure_notes = closure_notes
-            contract.end_date      = true_end   # canonical end date
-            contract.is_active     = False
+            contract.end_date = true_end   # canonical end date
+            contract.is_active = False
 
             # Mark room as vacant
             room = Room.query.get(contract.room_id)
@@ -562,9 +592,9 @@ def edit_contract(tenant_id, contract_id):
             from dateutil.relativedelta import relativedelta as _rd
             first_of_next_month = true_end.replace(day=1) + _rd(months=1)
             future_debits = Transaction.query.filter(
-                Transaction.tenant_id    == tenant.id,
+                Transaction.tenant_id == tenant.id,
                 Transaction.credit_debit == 'db',
-                Transaction.type         == 'Rent',
+                Transaction.type == 'Rent',
                 Transaction.transaction_date >= first_of_next_month,
             ).all()
 
@@ -572,7 +602,7 @@ def edit_contract(tenant_id, contract_id):
             for tx in future_debits:
                 if tx.amount and Decimal(str(tx.amount)) > 0:
                     tx.amount = Decimal('0.00')
-                    tx.notes  = (
+                    tx.notes = (
                         f'Zeroed on contract closure ({closure_type}) — '
                         f'true end {true_end.strftime("%d %b %Y")}. '
                         + (tx.notes or '')
@@ -585,13 +615,13 @@ def edit_contract(tenant_id, contract_id):
             # ensures _outstanding_debit('Rent') returns the correct figure
             # after closure — the debit and credit types now match.
             adv_rent_credits = Transaction.query.filter_by(
-                tenant_id    = tenant.id,
-                credit_debit = 'cr',
-                type         = 'Advanced Rent',
+                tenant_id=tenant.id,
+                credit_debit='cr',
+                type='Advanced Rent',
             ).all()
             relabelled = 0
             for tx in adv_rent_credits:
-                tx.type  = 'Rent'
+                tx.type = 'Rent'
                 tx.notes = (
                     'Reclassified Advanced Rent → Rent on contract closure '
                     f'({true_end.strftime("%d %b %Y")}). '
@@ -624,7 +654,7 @@ def edit_contract(tenant_id, contract_id):
 @login_required
 @landlord_required
 def download_contract(tenant_id, contract_id):
-    tenant   = get_tenant_or_404(tenant_id)
+    tenant = get_tenant_or_404(tenant_id)
     contract = TenantContract.query.filter_by(
         id=contract_id, tenant_id=tenant.id
     ).first_or_404()

@@ -208,4 +208,92 @@
     {% endif %}
 </div>
 
+<div style="margin-top: 40px; border-top: 1px solid var(--border); padding-top: 24px;">
+    <h2>Transaction History</h2>
+
+    {% if transactions %}
+    <div style="overflow-x:auto;">
+    <table style="font-size:14px;">
+        <thead>
+            <tr>
+                <th style="white-space:nowrap;">Date</th>
+                <th>Type</th>
+                <th>Notes</th>
+                <th style="white-space:nowrap;">Period</th>
+                <th>Source</th>
+                <th style="text-align:right; white-space:nowrap;">Credit (£)</th>
+                <th style="text-align:right; white-space:nowrap;">Debit (£)</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for tx in transactions %}
+            <tr>
+                <td style="white-space:nowrap;">
+                    {{ tx.transaction_date.strftime('%d %b %Y') }}
+                </td>
+                <td>{{ tx.type or '—' }}</td>
+                <td style="max-width:300px; word-wrap:break-word;">
+                    {{ tx.notes or '—' }}
+                </td>
+                <td style="white-space:nowrap;">{{ tx.month_year_period or '—' }}</td>
+                <td>
+                    {% if tx.source == 'bank_import' %}
+                        <span style="font-size:12px; color:var(--text-secondary);">Bank</span>
+                    {% elif tx.source == 'manual' %}
+                        <span style="font-size:12px; color:var(--text-secondary);">Manual</span>
+                    {% elif tx.source == 'system' %}
+                        <span style="font-size:12px; color:var(--text-secondary);">System</span>
+                    {% else %}
+                        <span style="font-size:12px; color:var(--text-secondary);">{{ tx.source or '—' }}</span>
+                    {% endif %}
+                </td>
+                <td style="text-align:right; color:var(--green-dark);">
+                    {% if tx.credit_debit == 'cr' %}
+                        {{ '%.2f'|format(tx.amount) }}
+                    {% endif %}
+                </td>
+                <td style="text-align:right; color:var(--error);">
+                    {% if tx.credit_debit == 'db' %}
+                        {{ '%.2f'|format(tx.amount) }}
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+        <tfoot>
+            <tr style="border-top: 2px solid var(--border); font-weight:600;">
+                <td colspan="5" style="text-align:right; padding-right:16px;">Totals</td>
+                <td style="text-align:right; color:var(--green-dark);">
+                    {{ '%.2f'|format(total_credit) }}
+                </td>
+                <td style="text-align:right; color:var(--error);">
+                    {{ '%.2f'|format(total_debit) }}
+                </td>
+            </tr>
+            <tr style="font-weight:600;">
+                <td colspan="5" style="text-align:right; padding-right:16px;">
+                    Balance (Debit − Credit)
+                </td>
+                {% set balance = total_debit - total_credit %}
+                <td colspan="2" style="text-align:right;
+                    color:{% if balance > 0 %}var(--error){% elif balance < 0 %}var(--green-dark){% else %}var(--text-secondary){% endif %};">
+                    £{{ '%.2f'|format(balance) }}
+                    {% if balance > 0 %}
+                        <span style="font-size:12px; font-weight:400;">(owes)</span>
+                    {% elif balance < 0 %}
+                        <span style="font-size:12px; font-weight:400;">(credit)</span>
+                    {% else %}
+                        <span style="font-size:12px; font-weight:400;">(settled)</span>
+                    {% endif %}
+                </td>
+            </tr>
+        </tfoot>
+    </table>
+    </div>
+
+    {% else %}
+    <p class="text-muted">No transactions recorded for this tenant yet.</p>
+    {% endif %}
+</div>
+
 {% endblock %}
