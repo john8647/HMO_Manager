@@ -194,10 +194,21 @@ def view(tenant_id):
         tenant_id=tenant.id
     ).order_by(TenantContract.start_date.desc()).all()
     active_contract = next((c for c in contracts if c.is_active), None)
+
+    # Transaction history
+    transactions = Transaction.query.filter_by(
+        tenant_id=tenant.id
+    ).order_by(Transaction.transaction_date.asc()).all()
+    total_credit = sum(Decimal(str(t.amount)) for t in transactions if t.credit_debit == 'cr')
+    total_debit  = sum(Decimal(str(t.amount)) for t in transactions if t.credit_debit == 'db')
+
     return render_template('tenants/view.html',
                            tenant=tenant,
                            contracts=contracts,
                            active_contract=active_contract,
+                           transactions=transactions,
+                           total_credit=total_credit,
+                           total_debit=total_debit,
                            date=date)
 
 

@@ -87,36 +87,6 @@
     {% endif %}
 </div>
 
-<!-- ── Portal Access ──────────────────────────────────────────────────────── -->
-<h2>Portal Access</h2>
-<div class="card" style="max-width:520px; margin-bottom:28px;">
-    {% if tenant.portal_user_id %}
-        {# Resolve the portal username — look up the User record #}
-        {% set portal_user = tenant.portal_user_id %}
-        <div style="display:flex; align-items:center; gap:12px;">
-            <span class="badge badge-green" style="font-size:13px;">Active</span>
-            <span style="font-size:14px; color:var(--text-secondary);">
-                This tenant has a portal account and can log in.
-            </span>
-        </div>
-        <p style="margin:12px 0 0; font-size:13px; color:var(--text-secondary);">
-            To reset their password or change their username, go to
-            <a href="{{ url_for('admin.index') }}">Admin Panel → Tenant Portal Accounts</a>.
-        </p>
-    {% else %}
-        <div style="display:flex; align-items:center; gap:12px; margin-bottom:12px;">
-            <span class="badge badge-grey" style="font-size:13px;">No Account</span>
-            <span style="font-size:14px; color:var(--text-secondary);">
-                This tenant does not yet have a portal login.
-            </span>
-        </div>
-        <a href="{{ url_for('admin.invite_tenant') }}?tenant_id={{ tenant.id }}"
-           class="btn btn-primary">
-            &#128274; Invite to Portal
-        </a>
-    {% endif %}
-</div>
-
 <!-- Contracts -->
 <h2>Contracts</h2>
 {% if contracts %}
@@ -208,91 +178,64 @@
     {% endif %}
 </div>
 
-<div style="margin-top: 40px; border-top: 1px solid var(--border); padding-top: 24px;">
-    <h2>Transaction History</h2>
-
+<!-- Transaction History -->
+<div style="margin-top: 32px; border-top: 1px solid var(--border); padding-top: 20px;">
+    <h3>Transaction History</h3>
     {% if transactions %}
-    <div style="overflow-x:auto;">
-    <table style="font-size:14px;">
+    <div style="overflow-x: auto;">
+    <table class="table">
         <thead>
             <tr>
-                <th style="white-space:nowrap;">Date</th>
+                <th>Date</th>
                 <th>Type</th>
                 <th>Notes</th>
-                <th style="white-space:nowrap;">Period</th>
+                <th>Period</th>
                 <th>Source</th>
-                <th style="text-align:right; white-space:nowrap;">Credit (£)</th>
-                <th style="text-align:right; white-space:nowrap;">Debit (£)</th>
+                <th style="text-align:right; color: var(--success);">Credit</th>
+                <th style="text-align:right; color: var(--danger);">Debit</th>
             </tr>
         </thead>
         <tbody>
-            {% for tx in transactions %}
+        {% for t in transactions %}
             <tr>
-                <td style="white-space:nowrap;">
-                    {{ tx.transaction_date.strftime('%d %b %Y') }}
-                </td>
-                <td>{{ tx.type or '—' }}</td>
-                <td style="max-width:300px; word-wrap:break-word;">
-                    {{ tx.notes or '—' }}
-                </td>
-                <td style="white-space:nowrap;">{{ tx.month_year_period or '—' }}</td>
+                <td>{{ t.transaction_date.strftime('%d %b %Y') }}</td>
+                <td>{{ t.type or '—' }}</td>
+                <td>{{ t.notes or '—' }}</td>
                 <td>
-                    {% if tx.source == 'bank_import' %}
-                        <span style="font-size:12px; color:var(--text-secondary);">Bank</span>
-                    {% elif tx.source == 'manual' %}
-                        <span style="font-size:12px; color:var(--text-secondary);">Manual</span>
-                    {% elif tx.source == 'system' %}
-                        <span style="font-size:12px; color:var(--text-secondary);">System</span>
-                    {% else %}
-                        <span style="font-size:12px; color:var(--text-secondary);">{{ tx.source or '—' }}</span>
-                    {% endif %}
+                    {% if t.period_start and t.period_end %}
+                        {{ t.period_start.strftime('%d %b') }} – {{ t.period_end.strftime('%d %b %Y') }}
+                    {% else %}—{% endif %}
                 </td>
-                <td style="text-align:right; color:var(--green-dark);">
-                    {% if tx.credit_debit == 'cr' %}
-                        {{ '%.2f'|format(tx.amount) }}
-                    {% endif %}
+                <td>{{ t.source or '—' }}</td>
+                <td style="text-align:right; color: var(--success);">
+                    {% if t.credit_debit == 'cr' %}£{{ '%.2f'|format(t.amount) }}{% endif %}
                 </td>
-                <td style="text-align:right; color:var(--error);">
-                    {% if tx.credit_debit == 'db' %}
-                        {{ '%.2f'|format(tx.amount) }}
-                    {% endif %}
+                <td style="text-align:right; color: var(--danger);">
+                    {% if t.credit_debit == 'db' %}£{{ '%.2f'|format(t.amount) }}{% endif %}
                 </td>
             </tr>
-            {% endfor %}
+        {% endfor %}
         </tbody>
         <tfoot>
-            <tr style="border-top: 2px solid var(--border); font-weight:600;">
-                <td colspan="5" style="text-align:right; padding-right:16px;">Totals</td>
-                <td style="text-align:right; color:var(--green-dark);">
-                    {{ '%.2f'|format(total_credit) }}
-                </td>
-                <td style="text-align:right; color:var(--error);">
-                    {{ '%.2f'|format(total_debit) }}
-                </td>
+            <tr style="font-weight: bold; border-top: 2px solid var(--border);">
+                <td colspan="5">Totals</td>
+                <td style="text-align:right; color: var(--success);">£{{ '%.2f'|format(total_credit) }}</td>
+                <td style="text-align:right; color: var(--danger);">£{{ '%.2f'|format(total_debit) }}</td>
             </tr>
-            <tr style="font-weight:600;">
-                <td colspan="5" style="text-align:right; padding-right:16px;">
-                    Balance (Debit − Credit)
-                </td>
-                {% set balance = total_debit - total_credit %}
-                <td colspan="2" style="text-align:right;
-                    color:{% if balance > 0 %}var(--error){% elif balance < 0 %}var(--green-dark){% else %}var(--text-secondary){% endif %};">
-                    £{{ '%.2f'|format(balance) }}
-                    {% if balance > 0 %}
-                        <span style="font-size:12px; font-weight:400;">(owes)</span>
-                    {% elif balance < 0 %}
-                        <span style="font-size:12px; font-weight:400;">(credit)</span>
-                    {% else %}
-                        <span style="font-size:12px; font-weight:400;">(settled)</span>
-                    {% endif %}
+            {% set balance = total_debit - total_credit %}
+            <tr>
+                <td colspan="5" style="font-weight: bold;">Balance</td>
+                <td colspan="2" style="text-align:right; font-weight: bold;
+                    color: {% if balance > 0 %}var(--danger){% elif balance < 0 %}var(--success){% else %}var(--text-muted){% endif %};">
+                    £{{ '%.2f'|format(balance|abs) }}
+                    {% if balance > 0 %} owes{% elif balance < 0 %} credit{% else %} settled{% endif %}
                 </td>
             </tr>
         </tfoot>
     </table>
     </div>
-
     {% else %}
-    <p class="text-muted">No transactions recorded for this tenant yet.</p>
+    <p class="text-muted">No transactions recorded yet.</p>
     {% endif %}
 </div>
 
