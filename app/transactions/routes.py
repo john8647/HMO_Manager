@@ -454,8 +454,13 @@ def legend():
     tenants = Tenant.query.filter_by(
         user_id=current_user.id, is_active=True
     ).order_by(Tenant.last_name).all()
+    charge_types = (PicklistCharge.query
+                    .order_by(PicklistCharge.hmrc_group, PicklistCharge.sort_order,
+                              PicklistCharge.charge_name)
+                    .all())
     return render_template('transactions/legend.html',
-                           legends=legends, tenants=tenants)
+                           legends=legends, tenants=tenants,
+                           charge_types=charge_types)
 
 
 @transactions_bp.route('/legend/add', methods=['POST'])

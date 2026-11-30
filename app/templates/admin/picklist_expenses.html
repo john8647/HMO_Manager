@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block title %}Expense Picklist Management{% endblock %}
+
+{% block content %}
+<div class="flex-between mb-2">
+    <h1>Expense Picklist</h1>
+    <a href="{{ url_for('admin.index') }}" class="btn btn-secondary">&larr; Admin Panel</a>
+</div>
+
+<p class="text-muted" style="margin-bottom:24px;">
+    Manage the expense categories shown in the <strong>Add Expense → HMRC Category</strong> dropdown
+    and the <strong>Auto-Match Rules → Expense Type</strong> dropdown.
+    Items are grouped by HMRC Self Assessment heading. The sort order controls the
+    position within each group.
+</p>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% for category, msg in messages %}
+    <div class="alert alert-{{ category }}" style="margin-bottom:16px;">{{ msg }}</div>
+  {% endfor %}
+{% endwith %}
+
+<!-- ── Add new entry ───────────────────────────────────────────────────────── -->
+<div class="card" style="max-width:720px; margin-bottom:32px;">
+    <div class="card-title">Add New Expense Category</div>
+    <form method="POST" action="{{ url_for('admin.picklist_expenses_add') }}">
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:12px;">
+
+            <div class="form-group" style="margin:0;">
+                <label for="charge_name">
+                    Expense Name <span style="color:var(--error);">*</span>
+                </label>
+                <input type="text" id="charge_name" name="charge_name"
+                       placeholder="e.g. Gas & Electric" required>
+                <span class="form-hint">Shown in the dropdown to landlords.</span>
+            </div>
+
+            <div class="form-group" style="margin:0;">
+                <label for="hmrc_group">
+                    HMRC Group <span style="color:var(--error);">*</span>
+                </label>
+                <input type="text" id="hmrc_group" name="hmrc_group"
+                       list="hmrc_group_list"
+                       placeholder="e.g. Premises costs" required>
+                <datalist id="hmrc_group_list">
+                    {% for group_name in groups.keys() %}
+                    <option value="{{ group_name }}">
+                    {% endfor %}
+                    <option value="Premises costs">
+                    <option value="Maintenance, repairs and insurance">
+                    <option value="Finance costs">
+                    <option value="Professional fees">
+                    <option value="Wages, salaries and other staff costs">
+                    <option value="Other allowable property expenses">
+                </datalist>
+                <span class="form-hint">Used as the <code>&lt;optgroup&gt;</code> heading. Must match exactly to group with existing items.</span>
+            </div>
+
+            <div class="form-group" style="margin:0;">
+                <label for="hmrc_category">HMRC Category (SA return label)</label>
+                <input type="text" id="hmrc_category" name="hmrc_category"
+                       placeholder="Defaults to HMRC Group if blank">
+                <span class="form-hint">Exact Self Assessment box label — usually the same as the group.</span>
+            </div>
+
+            <div class="form-group" style="margin:0;">
+                <label for="sort_order">Sort Order</label>
+                <input type="number" id="sort_order" name="sort_order"
+                       value="10" min="0" step="10">
+                <span class="form-hint">Lower numbers appear first within the group.</span>
+            </div>
+
+        </div>
+        <button type="submit" class="btn btn-primary" style="margin-top:14px;">
+            + Add Category
+        </button>
+    </form>
+</div>
+
+<!-- ── Existing entries grouped ───────────────────────────────────────────── -->
+<h2>Current Picklist ({{ charges|length }} entries)</h2>
+
+{% if groups %}
+    {% for group_name, items in groups.items() %}
+    <div style="margin-bottom:28px;">
+        <h3 style="font-size:15px; color:var(--text-secondary);
+                   border-bottom:1px solid var(--border); padding-bottom:6px; margin-bottom:10px;">
+            {{ group_name }}
+            <span style="font-weight:400; font-size:13px;">({{ items|length }})</span>
+        </h3>
+        <table>
+            <thead>
+                <tr>
+                    <th style="width:36px;">#</th>
+                    <th>Expense Name</th>
+                    <th>HMRC Category</th>
+                    <th style="width:80px; text-align:center;">Order</th>
+                    <th style="width:120px;">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in items %}
+                <tr>
+                    <td style="color:var(--text-secondary); font-size:13px;">{{ item.id }}</td>
+                    <td><strong>{{ item.charge_name }}</strong></td>
+                    <td style="font-size:13px; color:var(--text-secondary);">
+                        {{ item.hmrc_category or '—' }}
+                    </td>
+                    <td style="text-align:center; font-size:13px; color:var(--text-secondary);">
+                        {{ item.sort_order or 0 }}
+                    </td>
+                    <td style="white-space:nowrap;">
+                        <a href="{{ url_for('admin.picklist_expenses_edit', charge_id=item.id) }}"
+                           class="btn btn-secondary btn-sm">Edit</a>
+                        <form method="POST"
+                              action="{{ url_for('admin.picklist_expenses_delete', charge_id=item.id) }}"
+                              style="display:inline;"
+                              onsubmit="return confirm('Remove &quot;{{ item.charge_name }}&quot; from the picklist?');">
+                            <button type="submit" class="btn btn-danger btn-sm">Remove</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endfor %}
+{% else %}
+<div class="card" style="max-width:500px;">
+    <div class="card-title">No expense categories yet</div>
+    <p style="margin:8px 0;">Add your first category above.</p>
+</div>
+{% endif %}
+
+{% endblock %}

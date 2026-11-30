@@ -5,7 +5,7 @@ from app.utils import landlord_required
 from functools import wraps
 from datetime import datetime
 from app import db
-from app.models import User, Tenant, Property
+from app.models import User, Tenant, Property, PicklistCharge
 
 admin_bp = Blueprint('admin', __name__)
 
@@ -109,23 +109,16 @@ def add_landlord():
 
 
 # ── Invite tenant portal user ─────────────────────────────────────────────────
+
 @admin_bp.route('/tenant/invite', methods=['GET', 'POST'])
 @login_required
-@landlord_required          # landlords AND admins; NOT admin-only any more
+@landlord_required
+@admin_required
 def invite_tenant():
-    # Scope the tenant list to this user's own tenants (admin sees all)
-    if current_user.role == 'admin':
-        unlinked_tenants = Tenant.query.filter_by(
-            portal_user_id=None
-        ).order_by(Tenant.last_name).all()
-    else:
-        unlinked_tenants = Tenant.query.filter_by(
-            user_id=current_user.id,
-            portal_user_id=None,
-        ).order_by(Tenant.last_name).all()
-
-    # Allow pre-selecting a tenant via ?tenant_id=N (e.g. from tenant view page)
-    preselect = request.args.get('tenant_id', '')
+    # Only tenants without a portal account
+    unlinked_tenants = Tenant.query.filter_by(
+        portal_user_id=None
+    ).order_by(Tenant.last_name).all()
 
     if request.method == 'POST':
         tenant_id = request.form.get('tenant_id', '').strip()
@@ -158,38 +151,32 @@ def invite_tenant():
             return render_template('admin/invite_tenant.html',
                                    unlinked_tenants=unlinked_tenants,
                                    username=username, email=email,
-                                   selected_tenant_id=tenant_id,
-                                   is_admin=(current_user.role == 'admin'))
-
-        # Verify the chosen tenant belongs to this landlord (security check)
-        tenant = Tenant.query.get_or_404(int(tenant_id))
-        if current_user.role != 'admin' and tenant.user_id != current_user.id:
-            flash('You can only invite your own tenants.', 'error')
-            return redirect(url_for('admin.invite_tenant'))
+                                   selected_tenant_id=tenant_id)
 
         # Create portal user
-        portal_user = User(username=username, email=email, role='tenant')
+        portal_user = User(
+            username=username,
+            email=email,
+            role='tenant',
+        )
         portal_user.set_password(password)
         db.session.add(portal_user)
         db.session.flush()
 
+        # Link to tenant record
+        tenant = Tenant.query.get_or_404(int(tenant_id))
         tenant.portal_user_id = portal_user.id
-        db.session.commit()
 
+        db.session.commit()
         flash(
             f'Portal account created for {tenant.full_name}. '
-            f'They can log in with username "{username}".',
+            f'They can log in at /auth/login with username "{username}".',
             'success'
         )
-        # Send admins back to the admin panel; landlords back to the tenant record
-        if current_user.role == 'admin':
-            return redirect(url_for('admin.index'))
-        return redirect(url_for('tenants.view', tenant_id=tenant.id))
+        return redirect(url_for('admin.index'))
 
     return render_template('admin/invite_tenant.html',
-                           unlinked_tenants=unlinked_tenants,
-                           selected_tenant_id=preselect,
-                           is_admin=(current_user.role == 'admin'))
+                           unlinked_tenants=unlinked_tenants)
 
 
 # ── Edit user ─────────────────────────────────────────────────────────────────
@@ -294,3 +281,114 @@ def delete_user(user_id):
     db.session.commit()
     flash(f'User "{user.username}" deleted.', 'success')
     return redirect(url_for('admin.index'))
+
+
+# ── Expense Picklist Management ───────────────────────────────────────────────
+
+@admin_bp.route('/picklist/expenses')
+@login_required
+@landlord_required
+@admin_required
+def picklist_expenses():
+    """List all expense categories, grouped by hmrc_group."""
+    charges = (PicklistCharge.query
+               .order_by(PicklistCharge.hmrc_group, PicklistCharge.sort_order,
+                         PicklistCharge.charge_name)
+               .all())
+
+    # Build ordered groups preserving natural group order
+    groups = {}
+    for c in charges:
+        g = c.hmrc_group or 'Ungrouped'
+        groups.setdefault(g, []).append(c)
+
+    return render_template('admin/picklist_expenses.html',
+                           groups=groups, charges=charges)
+
+
+@admin_bp.route('/picklist/expenses/add', methods=['POST'])
+@login_required
+@landlord_required
+@admin_required
+def picklist_expenses_add():
+    charge_name  = request.form.get('charge_name', '').strip()
+    hmrc_group   = request.form.get('hmrc_group', '').strip()
+    hmrc_category = request.form.get('hmrc_category', '').strip()
+    sort_order   = request.form.get('sort_order', '0').strip() or '0'
+
+    if not charge_name:
+        flash('Expense name is required.', 'error')
+        return redirect(url_for('admin.picklist_expenses'))
+    if not hmrc_group:
+        flash('HMRC Group is required.', 'error')
+        return redirect(url_for('admin.picklist_expenses'))
+
+    # Check for duplicate name
+    existing = PicklistCharge.query.filter_by(charge_name=charge_name).first()
+    if existing:
+        flash(f'An entry named "{charge_name}" already exists.', 'error')
+        return redirect(url_for('admin.picklist_expenses'))
+
+    entry = PicklistCharge(
+        charge_name=charge_name,
+        hmrc_group=hmrc_group,
+        hmrc_category=hmrc_category or hmrc_group,
+        sort_order=int(sort_order),
+    )
+    db.session.add(entry)
+    db.session.commit()
+    flash(f'"{charge_name}" added to expense picklist.', 'success')
+    return redirect(url_for('admin.picklist_expenses'))
+
+
+@admin_bp.route('/picklist/expenses/<int:charge_id>/edit', methods=['GET', 'POST'])
+@login_required
+@landlord_required
+@admin_required
+def picklist_expenses_edit(charge_id):
+    entry = PicklistCharge.query.get_or_404(charge_id)
+
+    if request.method == 'POST':
+        charge_name  = request.form.get('charge_name', '').strip()
+        hmrc_group   = request.form.get('hmrc_group', '').strip()
+        hmrc_category = request.form.get('hmrc_category', '').strip()
+        sort_order   = request.form.get('sort_order', '0').strip() or '0'
+
+        if not charge_name:
+            flash('Expense name is required.', 'error')
+            return render_template('admin/picklist_expenses_edit.html', entry=entry)
+        if not hmrc_group:
+            flash('HMRC Group is required.', 'error')
+            return render_template('admin/picklist_expenses_edit.html', entry=entry)
+
+        # Check uniqueness (excluding self)
+        dup = PicklistCharge.query.filter(
+            PicklistCharge.charge_name == charge_name,
+            PicklistCharge.id != charge_id
+        ).first()
+        if dup:
+            flash(f'Another entry named "{charge_name}" already exists.', 'error')
+            return render_template('admin/picklist_expenses_edit.html', entry=entry)
+
+        entry.charge_name  = charge_name
+        entry.hmrc_group   = hmrc_group
+        entry.hmrc_category = hmrc_category or hmrc_group
+        entry.sort_order   = int(sort_order)
+        db.session.commit()
+        flash(f'"{charge_name}" updated.', 'success')
+        return redirect(url_for('admin.picklist_expenses'))
+
+    return render_template('admin/picklist_expenses_edit.html', entry=entry)
+
+
+@admin_bp.route('/picklist/expenses/<int:charge_id>/delete', methods=['POST'])
+@login_required
+@landlord_required
+@admin_required
+def picklist_expenses_delete(charge_id):
+    entry = PicklistCharge.query.get_or_404(charge_id)
+    name = entry.charge_name
+    db.session.delete(entry)
+    db.session.commit()
+    flash(f'"{name}" removed from expense picklist.', 'success')
+    return redirect(url_for('admin.picklist_expenses'))

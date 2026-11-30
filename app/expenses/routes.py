@@ -70,7 +70,10 @@ def add():
             user_id=current_user.id
         ).order_by(Property.address_line1).all()
 
-    charge_types = PicklistCharge.query.order_by(PicklistCharge.charge_name).all()
+    charge_types = (PicklistCharge.query
+                    .order_by(PicklistCharge.hmrc_group, PicklistCharge.sort_order,
+                              PicklistCharge.charge_name)
+                    .all())
 
     if request.method == 'POST':
         property_id    = request.form.get('property_id') or None
@@ -165,7 +168,10 @@ def edit(expense_id):
             user_id=current_user.id
         ).order_by(Property.address_line1).all()
 
-    charge_types = PicklistCharge.query.order_by(PicklistCharge.charge_name).all()
+    charge_types = (PicklistCharge.query
+                    .order_by(PicklistCharge.hmrc_group, PicklistCharge.sort_order,
+                              PicklistCharge.charge_name)
+                    .all())
 
     if request.method == 'POST':
         expense.property_id    = request.form.get('property_id') or None

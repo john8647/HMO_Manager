@@ -225,6 +225,21 @@
 </div>
 {% endif %}
 
+<!-- Picklist Management -->
+<div style="margin-top:32px; border-top:1px solid var(--border); padding-top:20px; margin-bottom:28px;">
+    <div class="flex-between" style="margin-bottom:12px;">
+        <h2>Picklist Management</h2>
+        <a href="{{ url_for('admin.picklist_expenses') }}" class="btn btn-secondary btn-sm">
+            Manage Expense Categories
+        </a>
+    </div>
+    <p class="text-muted" style="font-size:14px;">
+        Control the expense categories shown in the <strong>Add Expense → HMRC Category</strong>
+        dropdown and the <strong>Auto-Match Rules → Expense Type</strong> dropdown.
+        Group entries by HMRC Self Assessment heading and control their sort order.
+    </p>
+</div>
+
 <!-- System info -->
 <div style="margin-top:32px; border-top:1px solid var(--border); padding-top:20px;">
     <h2>System</h2>

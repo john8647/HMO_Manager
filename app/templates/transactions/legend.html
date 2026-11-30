@@ -97,12 +97,18 @@
                 <label for="expense_type">Expense Type</label>
                 <select id="expense_type" name="expense_type">
                     <option value="">— Leave blank —</option>
-                    <option value="Water">Water</option>
-                    <option value="Broadband">Broadband</option>
-                    <option value="Insurance">Insurance</option>
-                    <option value="Maintenance">Maintenance</option>
-                    <option value="Wages">Wages</option>
-                    <option value="Other">Other</option>
+                    {% set current_group = namespace(name=None) %}
+                    {% for charge in charge_types %}
+                        {% if charge.hmrc_group != current_group.name %}
+                            {% if current_group.name is not none %}</optgroup>{% endif %}
+                            <optgroup label="{{ charge.hmrc_group or 'Other' }}">
+                            {% set current_group.name = charge.hmrc_group %}
+                        {% endif %}
+                        <option value="{{ charge.charge_name }}">
+                            {{ charge.charge_name }}
+                        </option>
+                    {% endfor %}
+                    {% if current_group.name is not none %}</optgroup>{% endif %}
                 </select>
                 <span class="form-hint">
                     Set this for expense/debit rows such as utility direct debits.

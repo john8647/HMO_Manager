@@ -60,18 +60,23 @@
         <label for="charge_type_id">HMRC Category</label>
         <select id="charge_type_id" name="charge_type_id">
             <option value="">— Select category —</option>
+            {% set current_group = namespace(name=None) %}
             {% for charge in charge_types %}
-            <option value="{{ charge.id }}"
-                {% if request.form.get('charge_type_id')|int == charge.id %}selected{% endif %}>
-                {{ charge.charge_name }}
-                {% if charge.hmrc_category %}
-                    — {{ charge.hmrc_category }}
+                {% if charge.hmrc_group != current_group.name %}
+                    {% if current_group.name is not none %}</optgroup>{% endif %}
+                    <optgroup label="{{ charge.hmrc_group or 'Other' }}">
+                    {% set current_group.name = charge.hmrc_group %}
                 {% endif %}
-            </option>
+                <option value="{{ charge.id }}"
+                    {% if request.form.get('charge_type_id')|int == charge.id %}selected{% endif %}>
+                    {{ charge.charge_name }}
+                </option>
             {% endfor %}
+            {% if current_group.name is not none %}</optgroup>{% endif %}
         </select>
         <span class="form-hint">
             Used for Self Assessment categorisation and QuickFile export.
+            Manage categories in Admin → Expense Picklist.
         </span>
     </div>
 

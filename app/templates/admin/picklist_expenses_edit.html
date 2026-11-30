@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Edit Expense Category{% endblock %}
+
+{% block content %}
+<div class="flex-between mb-2">
+    <h1>Edit Expense Category</h1>
+    <a href="{{ url_for('admin.picklist_expenses') }}" class="btn btn-secondary">
+        &larr; Back to Picklist
+    </a>
+</div>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% for category, msg in messages %}
+    <div class="alert alert-{{ category }}" style="margin-bottom:16px;">{{ msg }}</div>
+  {% endfor %}
+{% endwith %}
+
+<div style="max-width:580px; margin-top:20px;">
+<form method="POST"
+      action="{{ url_for('admin.picklist_expenses_edit', charge_id=entry.id) }}">
+
+    <div class="form-group">
+        <label for="charge_name">
+            Expense Name <span style="color:var(--error);">*</span>
+        </label>
+        <input type="text" id="charge_name" name="charge_name"
+               value="{{ entry.charge_name }}" required autofocus>
+        <span class="form-hint">Shown to landlords in the HMRC Category and Expense Type dropdowns.</span>
+    </div>
+
+    <div class="form-group">
+        <label for="hmrc_group">
+            HMRC Group <span style="color:var(--error);">*</span>
+        </label>
+        <input type="text" id="hmrc_group" name="hmrc_group"
+               value="{{ entry.hmrc_group or '' }}"
+               list="hmrc_group_list" required>
+        <datalist id="hmrc_group_list">
+            <option value="Premises costs">
+            <option value="Maintenance, repairs and insurance">
+            <option value="Finance costs">
+            <option value="Professional fees">
+            <option value="Wages, salaries and other staff costs">
+            <option value="Other allowable property expenses">
+        </datalist>
+        <span class="form-hint">Controls which <code>&lt;optgroup&gt;</code> this entry appears under.</span>
+    </div>
+
+    <div class="form-group">
+        <label for="hmrc_category">HMRC Category (SA return label)</label>
+        <input type="text" id="hmrc_category" name="hmrc_category"
+               value="{{ entry.hmrc_category or '' }}"
+               placeholder="Defaults to HMRC Group if blank">
+        <span class="form-hint">Exact Self Assessment property expenses box label.</span>
+    </div>
+
+    <div class="form-group">
+        <label for="sort_order">Sort Order</label>
+        <input type="number" id="sort_order" name="sort_order"
+               value="{{ entry.sort_order or 0 }}" min="0" step="10">
+        <span class="form-hint">Lower numbers appear first within the group (0, 10, 20 …).</span>
+    </div>
+
+    <div class="mt-2">
+        <button type="submit" class="btn btn-primary">Save Changes</button>
+        <a href="{{ url_for('admin.picklist_expenses') }}"
+           class="btn btn-secondary" style="margin-left:8px;">Cancel</a>
+    </div>
+
+</form>
+</div>
+{% endblock %}

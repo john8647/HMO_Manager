@@ -321,7 +321,9 @@ class PicklistCharge(db.Model):
     __tablename__ = 'picklist_charges'
     id = db.Column(db.Integer, primary_key=True)
     charge_name = db.Column(db.String(100), nullable=False)
+    hmrc_group = db.Column(db.String(200))   # admin-managed group label
     hmrc_category = db.Column(db.String(200))
+    sort_order = db.Column(db.Integer, default=0)
 
 
 class PicklistPaymentType(db.Model):
