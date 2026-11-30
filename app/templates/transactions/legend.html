@@ -4,7 +4,13 @@
 {% block content %}
 <div class="flex-between mb-2">
     <h1>Auto-Match Rules</h1>
-    <a href="{{ url_for('transactions.index') }}" class="btn btn-secondary">&larr; Back</a>
+    <div style="display:flex; gap:8px; align-items:center;">
+        <form method="POST" action="{{ url_for('transactions.reapply_rules') }}"
+              onsubmit="return confirm('Re-apply all legend rules to existing bank-import transactions? This will update expense types on historical transactions.');">
+            <button type="submit" class="btn btn-secondary">Re-apply Rules to Existing</button>
+        </form>
+        <a href="{{ url_for('transactions.index') }}" class="btn btn-secondary">&larr; Back</a>
+    </div>
 </div>
 
 <p class="text-muted">

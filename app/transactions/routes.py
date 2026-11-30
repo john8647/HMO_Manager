@@ -377,12 +377,17 @@ def _process_auto_matched_row(row, bank_import):
         # No tenant — record as generic transaction
         amount = row.credit_amount or row.debit_amount or Decimal('0')
         cd     = 'cr' if row.credit_amount else 'db'
+        # For debits use expense_type; for credits use income_type
+        if cd == 'db':
+            tx_type = (matched_legend.expense_type if matched_legend else None) or 'Expense'
+        else:
+            tx_type = (matched_legend.income_type if matched_legend else None) or 'Other'
         t = Transaction(
             amount=amount,
             credit_debit=cd,
             transaction_date=row.transaction_date,
             user_id=bank_import.user_id,
-            type=matched_legend.income_type if matched_legend else 'Other',
+            type=tx_type,
             month_year_period=row.transaction_date.strftime('%B %Y'),
             source='bank_import',
             bank_import_id=bank_import.id,
@@ -442,6 +447,52 @@ def _create_debit_transaction(row, tenant_id, type_, charge_type_id,
     db.session.flush()
     row.transaction_id = t.id
     row.match_status   = 'manual'
+
+
+@transactions_bp.route('/reapply-rules', methods=['POST'])
+@login_required
+@landlord_required
+def reapply_rules():
+    """Re-apply legend rules to existing matched bank-import transactions.
+
+    Updates type and notes on debit transactions (no tenant) where the
+    legend rule has an expense_type set, so QuickFile exports use the
+    correct charge name rather than a blank or 'Expense'.
+    Also fixes credit transactions that should carry income_type.
+    """
+    legends = TransactionLegend.query.filter_by(
+        user_id=current_user.id
+    ).all()
+
+    updated = 0
+    for leg in legends:
+        # Find matched bank-import transactions whose description contains this pattern
+        txs = Transaction.query.filter(
+            Transaction.user_id == current_user.id,
+            Transaction.source == 'bank_import',
+            Transaction.is_matched == True,
+            Transaction.tenant_id == None,
+        ).all()
+
+        for t in txs:
+            # Check if this legend matches this transaction's notes/description
+            # We match against notes (which holds the raw or preferred description)
+            desc = (t.notes or '').upper()
+            if leg.description_pattern.upper() not in desc:
+                continue
+
+            if t.credit_debit == 'db' and leg.expense_type:
+                t.type  = leg.expense_type
+                t.notes = leg.preferred_description or t.notes
+                updated += 1
+            elif t.credit_debit == 'cr' and leg.income_type:
+                t.type  = leg.income_type
+                t.notes = leg.preferred_description or t.notes
+                updated += 1
+
+    db.session.commit()
+    flash(f'Legend rules re-applied: {updated} transaction(s) updated.', 'success')
+    return redirect(url_for('transactions.legend'))
 
 
 @transactions_bp.route('/legend')
