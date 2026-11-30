@@ -106,6 +106,70 @@ Semantic badge classes in `main.css`:
 ```
 Applied consistently: invoices (index, view, portal), deposits (view, settle), contracts, rent roll.
 
+### Admin — Property Access Control (`require_owner` pattern)
+`get_property_or_404(property_id, require_owner=True)` helper in `app/properties/routes.py`:
+- Admins call with `require_owner=False` to view any landlord's property read-only
+- All write routes (edit, delete, add/edit/delete room, move tenant) use `require_owner=True`
+- `view()` passes `is_mine = (prop.user_id == current_user.id)` to template
+- Template: yellow read-only banner when `not is_mine`; all write actions wrapped in `{% if is_mine %}`
+- `index()` sets `prop.is_mine` flag; "other landlord" badge on non-owned properties
+
+### Portal — My Deposits Page
+Route: `GET /portal/deposit` → `portal.deposit`
+
+- Fetches most recent deposit by date for the logged-in tenant
+- Deposit model has no `contract` backref, so contract looked up via `TenantContract.query.get(dep.contract_id)`
+- File attachment parsed from `| file:<filename>` embedded in `deposit.notes` with regex
+- Mirrors landlord deposit view: status badge, Deposit Details card, DPS Registration card
+- Deduction/Return section shown only when `deposit.status in ('deducting', 'paid', 'withdrawn', 'claimed')`
+
+Route: `GET /portal/deposit/download` → `portal.deposit_download`
+- Extracts filename from `| file:<filename>` pattern in notes
+- Serves from `app/static/uploads/deposits/`
+
+### Portal Invite — Landlord Access
+`invite_tenant` route in `app/admin/routes.py` changed from `@admin_required` to `@landlord_required`:
+- Admins see all unlinked tenants; landlords see only their own (`filter_by(user_id=current_user.id)`)
+- POST: security check ensures `tenant.user_id == current_user.id` for non-admins
+- Success redirect: admins → `admin.index`, landlords → `tenants.view(tenant_id)`
+- Template back/cancel buttons dynamic: `{% if is_admin %}admin.index{% else %}tenants.index{% endif %}`
+- Tenant view page gains "Portal Access" section: Active badge or "Invite to Portal" button
+
+### Nginx Upload Size Limit
+Added `client_max_body_size 10M;` to `/etc/nginx/sites-available/hmo` server block.
+- Fixes `413 Request Entity Too Large` on ~2MB contract scan uploads
+- Config file is `hmo` (not `default`) — identified by `server_name hmolandlord.online`
+
+### Tenant Transaction History Table
+Route update in `app/tenants/routes.py` `view()`:
+- Queries all `Transaction` rows for the tenant, ordered by date ascending
+- Computes `total_credit` and `total_debit` using `Decimal` for accuracy
+- Template: table with Date, Type, Notes, Period, Source, Credit (green), Debit (red)
+- `<tfoot>` totals row + Balance row: `balance = total_debit − total_credit`, colour-coded with "owes"/"credit"/"settled" label
+
+### Expense Picklist Admin Management
+New `hmrc_group` (String 200) and `sort_order` (Integer) columns on `PicklistCharge` model.
+
+Admin CRUD routes in `app/admin/routes.py` (all `@admin_required`):
+- `GET  /admin/picklist/expenses`               → grouped list + add form
+- `POST /admin/picklist/expenses/add`           → create entry (duplicate name check)
+- `GET/POST /admin/picklist/expenses/<id>/edit` → edit entry
+- `POST /admin/picklist/expenses/<id>/delete`   → delete entry
+
+New templates:
+- `app/templates/admin/picklist_expenses.html` — grouped table with Add form; `<datalist>` for group name autocomplete
+- `app/templates/admin/picklist_expenses_edit.html` — edit form
+
+Downstream changes:
+- `expenses/routes.py`: both `add()` and `edit()` now order `charge_types` by `hmrc_group, sort_order, charge_name`
+- `expenses/add.html` + `edit.html`: HMRC Category `<select>` uses `<optgroup label="{{ charge.hmrc_group }}">` grouped by `hmrc_group`
+- `transactions/routes.py` `legend()`: now passes `charge_types` to template
+- `transactions/legend.html`: Expense Type dropdown replaced — was 6 hardcoded values, now pulls from `PicklistCharge` grouped by `hmrc_group`; value stored is `charge.charge_name` (string) for backward compatibility with existing legend rules
+
+Migration `f3a8b2c14e09`: adds columns then UPDATEs existing rows in place (cannot DELETE due to FK constraints from `invoice_items`) and INSERTs new names. Ungrouped fallback: sets `hmrc_group = 'Other allowable property expenses'` on any remaining NULL rows.
+
+Production was at migration head `ebe1a960b9e4` (a merge point); two earlier iterations of the migration file had wrong `down_revision` (`c2de6083697e`, then `4fee194335c2`) — resolved by reading `flask db heads` on the server.
+
 ---
 
 ## Bugs Fixed
@@ -148,6 +212,15 @@ Applied consistently: invoices (index, view, portal), deposits (view, settle), c
 | `app/templates/portal/invoices.html` | Tenant invoice list + PDF download |
 | `app/templates/portal/end_contract_request.html` | Give notice / surrender form |
 | `app/templates/portal/contracts.html` | Contract list with pending notice state |
+| `app/templates/portal/deposit.html` | Tenant deposit view + certificate download |
+| `app/admin/routes.py` | Admin + picklist CRUD routes |
+| `app/templates/admin/picklist_expenses.html` | Expense picklist list + add form |
+| `app/templates/admin/picklist_expenses_edit.html` | Expense picklist edit form |
+| `app/templates/admin/invite_tenant.html` | Portal invite (admin + landlord) |
+| `app/templates/tenants/view.html` | Tenant detail + portal access section + tx table |
+| `app/templates/transactions/legend.html` | Auto-match rules (expense type from DB) |
+| `app/expenses/routes.py` | Expense CRUD; charge_types ordered by group |
+| `app/transactions/routes.py` | Transactions + legend; legend passes charge_types |
 
 ---
 

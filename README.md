@@ -62,10 +62,21 @@ A full-stack Flask web application for managing Houses in Multiple Occupation (H
   - Returned date and status dropdown
   - Defaults to `Deducting` if balance > 0, `Paid` if zero balance
 
+### Expenses
+- Record business expenses with description, amount, date, property, and HMRC category
+- HMRC Category dropdown grouped by Self Assessment heading (Premises costs, Finance costs, etc.)
+- Optional debit entry created in transaction ledger on save
+- Admin-managed expense category picklist: add, edit, remove, reorder entries
+
 ### Tasks
 - Landlord task list for follow-ups, maintenance notes, and tenant requests
 - Tasks linked to tenants; status: Pending, In Progress, Completed
 - Task description/notes field
+
+### Auto-Match Rules (Expense/Income Mapping)
+- Pattern-based rules for automatic bank statement matching
+- Expense Type dropdown now pulls from admin-managed picklist (same categories as Add Expense)
+- Income Type: Rent, Gas/Electric, Council Tax, Deposit, Other
 
 ### Tenant Portal
 - Separate login flow for tenants (`/portal`)
@@ -74,6 +85,7 @@ A full-stack Flask web application for managing Houses in Multiple Occupation (H
   - **End Contract Request form**: choose Notice or Early Surrender; Early Surrender requires a future surrender date (validated client- and server-side); request appended to task description
   - Button replaced by "Notice Pending…" indicator once a request is submitted (until landlord resolves task)
 - **My Invoices**: list of all invoices with status badges (blue=Issued, green=Paid, etc.); PDF download button — serves landlord-generated PDF from disk or generates on the fly
+- **My Deposits**: deposit details, DPS registration info, and download of landlord-attached certificate file
 - **My Rent Roll**: tenant's own balance view (read-only)
 
 ### Auto-Logout (Inactivity Timeout)
@@ -81,9 +93,15 @@ A full-stack Flask web application for managing Houses in Multiple Occupation (H
 - Warning shows remaining seconds live; resets on any mouse, keyboard, touch, or scroll activity
 - Redirects to logout at zero — applies to all authenticated users (landlord and tenant)
 
+### Admin Panel
+- Manage landlord and tenant portal accounts (create, edit, deactivate, delete)
+- Invite tenants to the portal (admin and landlords for their own tenants)
+- **Expense Picklist Management**: add/edit/remove HMRC expense categories, control grouping and sort order — feeds both Add Expense and Auto-Match Rules dropdowns
+- Multi-landlord support: admins can view any landlord's property read-only; write actions owner-only
+
 ### Authentication
 - Separate landlord and tenant login
-- Role-based access control via `@landlord_required` / `@tenant_required` decorators
+- Role-based access control via `@landlord_required` / `@tenant_required` / `@admin_required` decorators
 - Password hashing via Werkzeug
 
 ---
@@ -94,7 +112,7 @@ A full-stack Flask web application for managing Houses in Multiple Occupation (H
 |---|---|
 | Backend | Python 3, Flask |
 | ORM | SQLAlchemy (Flask-SQLAlchemy) |
-| Database | SQLite (dev) |
+| Database | PostgreSQL (production), SQLite (dev) |
 | Templating | Jinja2 |
 | PDF Generation | xhtml2pdf |
 | Auth | Flask-Login |
