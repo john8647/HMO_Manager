@@ -48,6 +48,9 @@ HEADERS = [
 # Transaction types that are not income until a deposit is retained
 DEPOSIT_TYPES = {'Deposit'}
 
+# Credit types excluded from the export entirely
+EXCLUDED_CREDIT_TYPES = {'Advanced Rent'}
+
 
 def get_tax_year_dates(year: int) -> tuple[date, date]:
     """
@@ -89,6 +92,10 @@ def build_quickfile_csv(transactions, expenses, prop,
         if t.type in DEPOSIT_TYPES:
             continue
 
+        # Skip Advanced Rent — overpayment credit, not recognised income
+        if t.type in EXCLUDED_CREDIT_TYPES:
+            continue
+
         # Description: notes already contains "{bank_pattern} {type}" from
         # the matcher (e.g. "JIJIN JOSE Rent"). Fall back to type, then generic.
         description = (t.notes or t.type or 'Payment').strip()
@@ -108,6 +115,11 @@ def build_quickfile_csv(transactions, expenses, prop,
     # Only include where tenant_id is None — debit transactions linked to
     # a tenant are internal charges (rent/bills) passed to them, not money
     # the landlord actually paid out.
+    #
+    # Description priority:
+    #   1. t.type — set to the picklist charge_name (e.g. "Water") by the
+    #      auto-match legend rule; this is what QuickFile rules are built on
+    #   2. t.notes — preferred_description or raw bank text, as fallback
     for t in transactions:
         if t.credit_debit != 'db':
             continue
@@ -115,7 +127,9 @@ def build_quickfile_csv(transactions, expenses, prop,
             continue
         if t.source == 'system':
             continue
-        description = (t.notes or t.type or 'Payment').strip()
+        # Use the expense type name (picklist charge_name) if present;
+        # fall back to notes (preferred_description / raw bank text)
+        description = (t.type or t.notes or 'Expense').strip()
         rows.append({
             'date':        t.transaction_date,
             'type':        'FPI',
