@@ -214,7 +214,10 @@ def match(import_id):
     tenants      = Tenant.query.filter_by(
         user_id=current_user.id
     ).order_by(Tenant.last_name).all()
-    charge_types = PicklistCharge.query.order_by(PicklistCharge.charge_name).all()
+    charge_types = (PicklistCharge.query
+                    .order_by(PicklistCharge.hmrc_group, PicklistCharge.sort_order,
+                              PicklistCharge.charge_name)
+                    .all())
 
     if request.method == 'POST':
         action = request.form.get('action')
@@ -396,7 +399,7 @@ def _process_auto_matched_row(row, bank_import):
             source='bank_import',
             bank_import_id=bank_import.id,
             is_matched=True,
-            notes=matched_legend.preferred_description if matched_legend else row.description,
+            notes=(matched_legend.preferred_description or row.description) if matched_legend else row.description,
         )
         db.session.add(t)
         db.session.flush()
