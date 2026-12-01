@@ -191,8 +191,8 @@
                 <th>Notes</th>
                 <th>Period</th>
                 <th>Source</th>
-                <th style="text-align:right; color: var(--success);">Credit</th>
-                <th style="text-align:right; color: var(--danger);">Debit</th>
+                <th style="text-align:right;">Credit</th>
+                <th style="text-align:right;">Debit</th>
             </tr>
         </thead>
         <tbody>
@@ -207,10 +207,10 @@
                     {% else %}—{% endif %}
                 </td>
                 <td>{{ t.source or '—' }}</td>
-                <td style="text-align:right; color: var(--success);">
+                <td style="text-align:right; color: var(--green-dark);">
                     {% if t.credit_debit == 'cr' %}£{{ '%.2f'|format(t.amount) }}{% endif %}
                 </td>
-                <td style="text-align:right; color: var(--danger);">
+                <td style="text-align:right; color: var(--error);">
                     {% if t.credit_debit == 'db' %}£{{ '%.2f'|format(t.amount) }}{% endif %}
                 </td>
             </tr>
@@ -219,14 +219,14 @@
         <tfoot>
             <tr style="font-weight: bold; border-top: 2px solid var(--border);">
                 <td colspan="5">Totals</td>
-                <td style="text-align:right; color: var(--success);">£{{ '%.2f'|format(total_credit) }}</td>
-                <td style="text-align:right; color: var(--danger);">£{{ '%.2f'|format(total_debit) }}</td>
+                <td style="text-align:right; color: var(--green-dark);">£{{ '%.2f'|format(total_credit) }}</td>
+                <td style="text-align:right; color: var(--error);">£{{ '%.2f'|format(total_debit) }}</td>
             </tr>
             {% set balance = total_debit - total_credit %}
             <tr>
                 <td colspan="5" style="font-weight: bold;">Balance</td>
                 <td colspan="2" style="text-align:right; font-weight: bold;
-                    color: {% if balance > 0 %}var(--danger){% elif balance < 0 %}var(--success){% else %}var(--text-muted){% endif %};">
+                    color: {% if balance > 0 %}var(--error){% elif balance < 0 %}var(--green-dark){% else %}var(--text-secondary){% endif %};">
                     £{{ '%.2f'|format(balance|abs) }}
                     {% if balance > 0 %} owes{% elif balance < 0 %} credit{% else %} settled{% endif %}
                 </td>
