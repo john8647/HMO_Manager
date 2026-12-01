@@ -134,14 +134,16 @@
                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
                     <div class="form-group" style="margin:0;">
                         <label>Tenant</label>
-                        <select name="tenant_id">
+                        <select name="tenant_id" class="tenant-select"
+                                onchange="toggleTypeFields(this)">
                             <option value="">— No tenant (expense) —</option>
                             {% for t in tenants %}
                             <option value="{{ t.id }}">{{ t.full_name }}</option>
                             {% endfor %}
                         </select>
                     </div>
-                    <div class="form-group" style="margin:0;">
+                    <!-- Income type — shown when a tenant is selected -->
+                    <div class="form-group type-income" style="margin:0;">
                         <label>Type</label>
                         <select name="type">
                             <option value="Rent">Rent</option>
@@ -150,13 +152,21 @@
                             <option value="Other">Other</option>
                         </select>
                     </div>
-                    <div class="form-group" style="margin:0;">
-                        <label>HMRC Category</label>
-                        <select name="charge_type_id">
-                            <option value="">— Optional —</option>
+                    <!-- Expense type — shown when no tenant (expense) -->
+                    <div class="form-group type-expense" style="margin:0; display:none;">
+                        <label>Expense Type</label>
+                        <select name="expense_type_name">
+                            <option value="">— Select expense type —</option>
+                            {% set current_group = namespace(name=None) %}
                             {% for c in charge_types %}
-                            <option value="{{ c.id }}">{{ c.charge_name }}</option>
+                                {% if c.hmrc_group != current_group.name %}
+                                    {% if current_group.name is not none %}</optgroup>{% endif %}
+                                    <optgroup label="{{ c.hmrc_group or 'Other' }}">
+                                    {% set current_group.name = c.hmrc_group %}
+                                {% endif %}
+                                <option value="{{ c.charge_name }}">{{ c.charge_name }}</option>
                             {% endfor %}
+                            {% if current_group.name is not none %}</optgroup>{% endif %}
                         </select>
                     </div>
                     <div class="form-group" style="margin:0;">
@@ -165,6 +175,24 @@
                                placeholder="{{ row.description }}">
                     </div>
                 </div>
+                <script>
+                function toggleTypeFields(sel) {
+                    var form = sel.closest('form');
+                    var income  = form.querySelector('.type-income');
+                    var expense = form.querySelector('.type-expense');
+                    if (sel.value) {
+                        income.style.display  = '';
+                        expense.style.display = 'none';
+                    } else {
+                        income.style.display  = 'none';
+                        expense.style.display = '';
+                    }
+                }
+                // Set initial state on page load
+                document.querySelectorAll('.tenant-select').forEach(function(sel) {
+                    toggleTypeFields(sel);
+                });
+                </script>
                 <button type="submit" class="btn btn-primary btn-sm"
                         style="margin-top:10px;">
                     Confirm Match

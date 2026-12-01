@@ -234,7 +234,7 @@ def match(import_id):
             row_id    = request.form.get('row_id')
             tenant_id = request.form.get('tenant_id') or None
             type_     = request.form.get('type', '').strip()
-            charge_id = request.form.get('charge_type_id') or None
+            expense_type_name = request.form.get('expense_type_name', '').strip()
             notes     = request.form.get('notes', '').strip()
 
             row = BankImportRow.query.get_or_404(int(row_id))
@@ -263,14 +263,18 @@ def match(import_id):
                     for s in result['summary']:
                         flash(s, 'success')
                 else:
-                    # Debit — expense payment
+                    # Debit linked to tenant — use income type
                     _create_debit_transaction(
-                        row, int(tenant_id), type_, charge_id, notes, import_id
+                        row, int(tenant_id), type_, None, notes or row.description, import_id
                     )
             else:
-                # No tenant — expense
+                # No tenant — expense; use expense_type_name from picklist
                 _create_debit_transaction(
-                    row, None, type_, charge_id, notes, import_id
+                    row, None,
+                    expense_type_name or 'Expense',
+                    None,
+                    notes or row.description,
+                    import_id
                 )
 
             db.session.commit()
