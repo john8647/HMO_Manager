@@ -248,7 +248,10 @@ def match(import_id):
                     tenant_id=int(tenant_id),
                     user_id=current_user.id
                 ).first()
-                preferred = legend.preferred_description if legend else row.description
+                # Priority: user-typed notes → legend preferred_description → raw bank description
+                preferred = (notes
+                             or (legend.preferred_description if legend else None)
+                             or row.description)
                 amount    = row.credit_amount or row.debit_amount or Decimal('0')
 
                 if row.credit_amount:
