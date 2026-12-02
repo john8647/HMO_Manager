@@ -190,7 +190,6 @@
                 <th>Type</th>
                 <th>Notes</th>
                 <th>Period</th>
-                <th>Source</th>
                 <th style="text-align:right;">Credit</th>
                 <th style="text-align:right;">Debit</th>
             </tr>
@@ -201,12 +200,7 @@
                 <td>{{ t.transaction_date.strftime('%d %b %Y') }}</td>
                 <td>{{ t.type or '—' }}</td>
                 <td>{{ t.notes or '—' }}</td>
-                <td>
-                    {% if t.period_start and t.period_end %}
-                        {{ t.period_start.strftime('%d %b') }} – {{ t.period_end.strftime('%d %b %Y') }}
-                    {% else %}—{% endif %}
-                </td>
-                <td>{{ t.source or '—' }}</td>
+                <td>{{ t.month_year_period or '—' }}</td>
                 <td style="text-align:right; color: var(--green-dark);">
                     {% if t.credit_debit == 'cr' %}£{{ '%.2f'|format(t.amount) }}{% endif %}
                 </td>
@@ -218,13 +212,13 @@
         </tbody>
         <tfoot>
             <tr style="font-weight: bold; border-top: 2px solid var(--border);">
-                <td colspan="5">Totals</td>
+                <td colspan="4">Totals</td>
                 <td style="text-align:right; color: var(--green-dark);">£{{ '%.2f'|format(total_credit) }}</td>
                 <td style="text-align:right; color: var(--error);">£{{ '%.2f'|format(total_debit) }}</td>
             </tr>
             {% set balance = total_debit - total_credit %}
             <tr>
-                <td colspan="5" style="font-weight: bold;">Balance</td>
+                <td colspan="4" style="font-weight: bold;">Balance</td>
                 <td colspan="2" style="text-align:right; font-weight: bold;
                     color: {% if balance > 0 %}var(--error){% elif balance < 0 %}var(--green-dark){% else %}var(--text-secondary){% endif %};">
                     £{{ '%.2f'|format(balance|abs) }}
