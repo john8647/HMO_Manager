@@ -139,14 +139,13 @@ def auto_match_payment(
                     f'({payment_date.strftime("%B %Y")}).'
                 )
             else:
-                # Closed contract — record as a plain overpayment credit.
-                # This may result in a credit balance to be refunded.
-                t = make_credit(remaining, 'Overpayment',
-                                f'{base_desc} Overpayment'.strip())
+                # Closed contract — record as Rent credit so the
+                t = make_credit(remaining, 'Rent',
+                                f'{base_desc}'.strip())
                 transactions.append(t)
                 summary.append(
-                    f'£{remaining:.2f} recorded as overpayment credit '
-                    f'(contract closed — no active rent to allocate to).'
+                    f'£{remaining:.2f} recorded as Rent credit '
+                    f'(contract closed).'
                 )
         remaining = Decimal('0.00')
 
