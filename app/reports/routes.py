@@ -3,12 +3,45 @@ from flask import (Blueprint, render_template, redirect, url_for,
 from flask_login import login_required, current_user
 from app.utils import landlord_required
 from datetime import date
-from app.models import Property, Transaction, Expense
+from collections import Counter
+from app.models import (Property, Transaction, Expense,
+                        BankImport, BankImportRow)
 from app.reports.quickfile import (build_quickfile_csv,
                                     build_retained_deposit_rows,
                                     get_tax_year_dates)
 
 reports_bp = Blueprint('reports', __name__)
+
+ACCOUNT_SEP = '|'
+
+
+def _account_key(sort_code, account_number):
+    """Stable string key for a sort_code/account_number pair ('' = no account)."""
+    sc = (sort_code or '').strip()
+    an = (account_number or '').strip()
+    return f'{sc}{ACCOUNT_SEP}{an}' if (sc or an) else ''
+
+
+def _split_key(key):
+    if not key:
+        return '', ''
+    sc, _, an = key.partition(ACCOUNT_SEP)
+    return sc, an
+
+
+def _bank_accounts(user_id):
+    """Distinct sort_code/account_number pairs the user has imported."""
+    pairs = (BankImportRow.query
+             .join(BankImport, BankImport.id == BankImportRow.import_id)
+             .filter(BankImport.user_id == user_id)
+             .with_entities(BankImportRow.sort_code, BankImportRow.account_number)
+             .distinct().all())
+    keys = sorted({_account_key(sc, an) for sc, an in pairs} - {''})
+    accounts = []
+    for k in keys:
+        sc, an = _split_key(k)
+        accounts.append({'key': k, 'label': f'Account - {sc} {an}'.strip()})
+    return accounts
 
 
 @reports_bp.route('/')
@@ -27,6 +60,7 @@ def index():
 
     return render_template('reports/index.html',
                            properties=properties,
+                           bank_accounts=_bank_accounts(current_user.id),
                            tax_years=tax_years,
                            current_year=current_year)
 
@@ -37,8 +71,8 @@ def index():
 def quickfile_export():
     property_id    = request.args.get('property_id')
     tax_year       = request.args.get('tax_year', type=int)
-    sort_code      = request.args.get('sort_code', '').strip()
-    account_num    = request.args.get('account_number', '').strip()
+    account_key    = request.args.get('bank_account', '').strip()
+    sort_code, account_num = _split_key(account_key)
 
     if not tax_year:
         flash('Please select a tax year.', 'error')
@@ -62,6 +96,41 @@ def quickfile_export():
         Transaction.is_matched == True,
     ).order_by(Transaction.transaction_date).all()
 
+    # ── Keep only transactions that belong to the chosen bank account ────
+    # A transaction's account comes from the bank-import row linked to it;
+    # failing that, the account used by the import it came from. Anything
+    # with no bank import behind it (manual / cash entries) has no account
+    # and belongs to the blank option.
+    tx_ids      = [t.id for t in transactions]
+    import_ids  = {t.bank_import_id for t in transactions if t.bank_import_id}
+    row_account = {}
+    if tx_ids:
+        for tid, sc, an in (BankImportRow.query
+                            .filter(BankImportRow.transaction_id.in_(tx_ids))
+                            .with_entities(BankImportRow.transaction_id,
+                                           BankImportRow.sort_code,
+                                           BankImportRow.account_number).all()):
+            row_account[tid] = _account_key(sc, an)
+    import_account = {}
+    if import_ids:
+        counts = {}
+        for iid, sc, an in (BankImportRow.query
+                            .filter(BankImportRow.import_id.in_(import_ids))
+                            .with_entities(BankImportRow.import_id,
+                                           BankImportRow.sort_code,
+                                           BankImportRow.account_number).all()):
+            counts.setdefault(iid, Counter())[_account_key(sc, an)] += 1
+        import_account = {i: c.most_common(1)[0][0] for i, c in counts.items()}
+
+    def _tx_account(t):
+        if t.id in row_account:
+            return row_account[t.id]
+        if t.bank_import_id:
+            return import_account.get(t.bank_import_id, '')
+        return ''
+
+    transactions = [t for t in transactions if _tx_account(t) == account_key]
+
     # ── Debits: expenses filtered by property if one was selected ────────
     # No property selected → include all expenses for this user.
     # Property selected → that property + unassigned general expenses.
@@ -79,6 +148,10 @@ def quickfile_export():
     expenses = Expense.query.filter(
         *expense_filters
     ).order_by(Expense.expense_date).all()
+    # Manually entered expenses (cash / petty cash) have no bank account,
+    # so they only appear in the blank-account export.
+    if account_key:
+        expenses = []
 
     csv_content = build_quickfile_csv(
         transactions=transactions,
@@ -93,7 +166,7 @@ def quickfile_export():
     # Append any retained deposit rows (genuine income)
     # Only available when a specific property is selected
     deposit_rows = []
-    if property_id:
+    if property_id and not account_key:
         deposit_rows = build_retained_deposit_rows(
             user_id=current_user.id,
             property_id=int(property_id),
@@ -121,7 +194,10 @@ def quickfile_export():
         csv_content = csv_content.rstrip('\r\n') + '\r\n' + extra.getvalue()
 
     prop_label = (prop.property_ref or str(prop.id)) if prop else 'All'
-    filename = f'QuickFile_{prop_label}_TaxYear{tax_year-1}-{tax_year}.csv'
+    acct_label = (f'{sort_code}_{account_num}'.replace(' ', '') if account_key
+                  else 'NoAccount')
+    filename = (f'QuickFile_{prop_label}_{acct_label}_'
+                f'TaxYear{tax_year-1}-{tax_year}.csv')
 
     return Response(
         csv_content,

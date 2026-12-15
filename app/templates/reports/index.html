@@ -8,7 +8,7 @@
 
 <p class="text-muted">
     Export your financial transactions as a CSV file ready to import into QuickFile
-    for your Self Assessment tax return. All properties are included in one file.
+    for your Self Assessment tax return. Choose a tax year and a bank account, then download one file per account.
 </p>
 
 <!-- Format reminder -->
@@ -55,22 +55,21 @@
         </select>
     </div>
 
-    <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
-        <div class="form-group">
-            <label for="sort_code">Sort Code</label>
-            <input type="text" id="sort_code" name="sort_code"
-                   placeholder="e.g. 11-02-12"
-                   value="{{ request.args.get('sort_code','') }}">
-            <span class="form-hint">
-                Your bank sort code — prefixed with ' in the export.
-            </span>
-        </div>
-        <div class="form-group">
-            <label for="account_number">Account Number</label>
-            <input type="text" id="account_number" name="account_number"
-                   placeholder="e.g. 12045867"
-                   value="{{ request.args.get('account_number','') }}">
-        </div>
+    <div class="form-group">
+        <label for="bank_account">
+            Your Bank Account <span style="color:var(--error);">*</span>
+        </label>
+        <select id="bank_account" name="bank_account" required>
+            {% for acct in bank_accounts %}
+            <option value="{{ acct.key }}">{{ acct.label }}</option>
+            {% endfor %}
+            <option value="">Account - (none) — cash / manual entries</option>
+        </select>
+        <span class="form-hint">
+            Accounts come from the bank statements you have imported.
+            QuickFile takes one account per file, so download once for
+            each account.
+        </span>
     </div>
 
     <div class="card" style="margin-bottom:20px; font-size:14px;">
