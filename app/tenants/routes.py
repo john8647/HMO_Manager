@@ -6,6 +6,7 @@ from datetime import date, datetime
 import os
 from werkzeug.utils import secure_filename
 from app import db
+from app.contract_tasks import sync_renewal_tasks
 from app.models import Tenant, TenantContract, Property, Room, Task, Transaction
 from decimal import Decimal
 
@@ -31,41 +32,8 @@ def _save_contract_file(file_obj, tenant_id):
 
 
 def _ensure_contract_tasks(contract, tenant, user_id):
-    """
-    Create (or update) Tasks for renewal and end dates on the contract.
-    Idempotent — skips if a task with the same title already exists.
-    """
-    for attr, label in [('renewal_date', 'Contract Renewal'),
-                         ('end_date',     'Contract End')]:
-        due = getattr(contract, attr)
-        if not due:
-            continue
-        title = f'{label} — {tenant.full_name}'
-        existing = Task.query.filter_by(
-            user_id=user_id,
-            tenant_id=tenant.id,
-            title=title,
-        ).filter(Task.status.in_(['open', 'in_progress'])).first()
-        if existing:
-            existing.due_date = due          # update if date changed
-        else:
-            task = Task(
-                user_id=user_id,
-                tenant_id=tenant.id,
-                property_id=contract.property_id,
-                room_id=contract.room_id,
-                title=title,
-                description=(
-                    f'Contract for {tenant.full_name} at '
-                    f'{contract.property.address_line1}, '
-                    f'{contract.room.room_name}. '
-                    f'{label} date: {due.strftime("%d %b %Y")}.'
-                ),
-                priority='high',
-                status='open',
-                due_date=due,
-            )
-            db.session.add(task)
+    """Sync Contract Renewal tasks (rules live in app/contract_tasks.py)."""
+    sync_renewal_tasks(user_id, commit=False)
 
 
 def get_tenant_or_404(tenant_id):
@@ -605,6 +573,8 @@ def edit_contract(tenant_id, contract_id):
                 tx.type = 'Rent'
                 relabelled += 1
 
+            db.session.flush()
+            sync_renewal_tasks(current_user.id, commit=False)
             db.session.commit()
 
             msg = f'Contract closed ({closure_type}). True end date: {true_end.strftime("%d %b %Y")}.'

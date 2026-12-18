@@ -1,3 +1,4 @@
+from app.contract_tasks import sync_renewal_tasks
 from flask import (Blueprint, render_template, redirect, url_for,
                    flash, request)
 from flask_login import login_required, current_user
@@ -103,6 +104,7 @@ def next_due_date(current_due: date, repeat: str) -> date:
 @login_required
 @landlord_required
 def index():
+    sync_renewal_tasks(current_user.id)
     status_filter   = request.args.get('status', 'open')
     category_filter = request.args.get('category', '')
     priority_filter = request.args.get('priority', '')

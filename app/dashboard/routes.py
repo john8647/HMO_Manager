@@ -5,6 +5,7 @@ from decimal import Decimal
 from app.models import Property, Room, Tenant, TenantContract, Transaction, \
     ComplianceDocument, Task, Invoice
 from app.utils import landlord_required
+from app.contract_tasks import sync_renewal_tasks
 
 dashboard_bp = Blueprint('dashboard', __name__)
 
@@ -32,6 +33,7 @@ def index():
     today = date.today()
     lookahead = today + timedelta(days=LOOKAHEAD_DAYS)
     uid = current_user.id
+    sync_renewal_tasks(uid)
 
     # ── All properties for this user ────────────────────────────────────
     properties = Property.query.filter_by(user_id=uid).order_by(
